@@ -2,33 +2,31 @@ import asyncio
 import logging
 
 from aiogram import Bot, Dispatcher
-from aiogram.client.default import DefaultBotProperties
-from aiogram.enums import ParseMode
 
-from evamodbot.config import settings
-from evamodbot.database import Database
-from evamodbot.handlers.business import router as business_router
+from config import settings
+from database import Database
+from handlers.business import router as business_router
 
 
 async def main():
-    logging.basicConfig(level=logging.INFO)
-
-    if not settings.bot_token:
-        raise RuntimeError("BOT_TOKEN is missing")
-
-    db = Database(settings.database_path)
-    await db.initialize()
-
-    bot = Bot(
-        token=settings.bot_token,
-        default=DefaultBotProperties(parse_mode=ParseMode.HTML)
+    logging.basicConfig(
+        level=getattr(logging, settings.log_level.upper(), logging.INFO)
     )
 
+    bot = Bot(token=settings.bot_token)
     dp = Dispatcher()
+
+    db = Database(settings.database_path)
+    await db.connect()
+
     dp["db"] = db
     dp.include_router(business_router)
 
-    await dp.start_polling(bot)
+    try:
+        await dp.start_polling(bot)
+    finally:
+        await db.close()
+        await bot.session.close()
 
 
 if __name__ == "__main__":
